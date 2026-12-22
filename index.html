@@ -251,20 +251,22 @@ const DATA_URL="points.json", STROKE_URL="strokes.json";
 let D=null, STR={}, P=null;
 const state={layout:"unified", color:"site", marks:"dots", centroids:"off", sites:new Set([0,1,2,3]),
   cats:new Set([0,1,2,3,4,5,6,7,8,9,10,11]), ageMin:4, ageMax:9, recogOnly:false, pinned:null};
-// lazy thumbnail cache for "Drawings" marks (transparent PNGs, tinted on the fly)
-const IMG={}; let imgRedrawQueued=false;
-function getImg(id){let im=IMG[id];if(im!==undefined)return im;IMG[id]=null;
-  const o=new Image();o.onload=()=>{IMG[id]=o;if(!imgRedrawQueued){imgRedrawQueued=true;
-    requestAnimationFrame(()=>{imgRedrawQueued=false;redraw();});}};
-  o.src=D.draw_dir+"/"+id+".png";return null;}
-// tint a transparent drawing to a color (ink alpha preserved) — cached per (id,color)
+// "Drawings" marks come from sprite sheets (atlas/, built by build_atlas.py), not one
+// PNG per drawing: ~4,400 requests trips GitHub Pages' per-IP rate limit and locks
+// the visitor out of the whole site. Cells are in P.id order.
+const ATLAS={cell:96,cols:30,per:900}, SHEETS={};
+function getSheet(k){let im=SHEETS[k];if(im!==undefined)return im;SHEETS[k]=null;
+  const o=new Image();o.onload=()=>{SHEETS[k]=o;requestAnimationFrame(redraw);};
+  o.src="atlas/sheet"+k+".png";return null;}
+// tint a drawing to a color (ink alpha preserved) — cached per (index,color)
 const TINT={};
-function tintedImg(id,color){const im=getImg(id);if(!im)return null;
-  const e=TINT[id];if(e&&e.color===color)return e.canvas;
-  const c=document.createElement('canvas');c.width=im.width;c.height=im.height;
-  const g=c.getContext('2d');g.drawImage(im,0,0);
-  g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,c.width,c.height);
-  TINT[id]={color,canvas:c};return c;}
+function tintedImg(i,color){const im=getSheet(Math.floor(i/ATLAS.per));if(!im)return null;
+  const e=TINT[i];if(e&&e.color===color)return e.canvas;
+  const S=ATLAS.cell,j=i%ATLAS.per;
+  const c=document.createElement('canvas');c.width=c.height=S;
+  const g=c.getContext('2d');g.drawImage(im,(j%ATLAS.cols)*S,Math.floor(j/ATLAS.cols)*S,S,S,0,0,S,S);
+  g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,S,S);
+  TINT[i]={color,canvas:c};return c;}
 const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 let SITE_COLORS=[];
 function readColors(){SITE_COLORS=[cssv('--s0'),cssv('--s1'),cssv('--s2'),cssv('--s3')];}
@@ -366,8 +368,8 @@ function visible(i){return state.sites.has(P.site[i])&&state.cats.has(P.cat[i])
   &&P.age[i]>=state.ageMin&&P.age[i]<=state.ageMax&&(!state.recogOnly||P.recog[i]===1);}
 
 // draw one drawing as a mark: transparent, tinted to its color, so marks overlap
-// without occluding each other. Falls back to a colored dot until the PNG loads.
-function drawMark(g,i,x,y,sz){const c=tintedImg(P.id[i],colorOf(i));const h=sz/2;
+// without occluding each other. Falls back to a colored dot until its sheet loads.
+function drawMark(g,i,x,y,sz){const c=tintedImg(i,colorOf(i));const h=sz/2;
   if(c){g.drawImage(c,x-h,y-h,sz,sz);}
   else{g.fillStyle=colorOf(i);g.beginPath();g.arc(x,y,sz*0.16,0,6.283);g.fill();}}
 
