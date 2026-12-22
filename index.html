@@ -519,7 +519,7 @@ function drawSVG(i,cls){const id=P.id[i];
   if(P.has_svg[i]&&STR[id]){const paths=STR[id].map(d=>`<path d="${d}"/>`).join('');
     return `<svg class="${cls||''}" viewBox="0 0 100 100"><g fill="none" stroke="#111" stroke-width="1.7"
       stroke-linecap="round" stroke-linejoin="round">${paths}</g></svg>`;}
-  return `<img class="thumb" src="${D.draw_dir}/${id}.png" alt="">`;
+  return `<img class="thumb" ${cls?"src":"data-src"}="${D.draw_dir}/${id}.png" alt="">`;
 }
 function metaHTML(i){
   const cat=D.categories[P.cat[i]],site=D.sites[P.site[i]],age=P.age[i];
@@ -532,11 +532,16 @@ function metaHTML(i){
     <div class="kv"><span>CLIP recognized</span><b>${P.recog[i]?'yes':'no'}</b></div></div>`;
 }
 const tip=document.getElementById('tip');
-function showTip(i,cx,cy){tip.innerHTML=drawSVG(i)+metaHTML(i);tip.style.display='block';
+// scanned drawings load their file only once the pointer rests, so sweeping across
+// the map doesn't request every drawing it passes
+let tipI=-1,tipTimer=0;
+function showTip(i,cx,cy){if(i!==tipI){tipI=i;tip.innerHTML=drawSVG(i)+metaHTML(i);clearTimeout(tipTimer);
+    const im=tip.querySelector('img[data-src]');if(im)tipTimer=setTimeout(()=>{im.src=im.dataset.src;},150);}
+  tip.style.display='block';
   const w=230,h=tip.offsetHeight||300;let x=cx+16,y=cy+16;
   if(x+w>innerWidth)x=cx-w-16;if(y+h>innerHeight)y=innerHeight-h-8;
   tip.style.left=x+'px';tip.style.top=Math.max(8,y)+'px';}
-function hideTip(){tip.style.display='none';}
+function hideTip(){tip.style.display='none';clearTimeout(tipTimer);tipI=-1;}
 
 function pinPoint(i){state.pinned=i;const pin=document.getElementById('pin');
   const hasStrokes=P.has_svg[i]&&STR[P.id[i]];

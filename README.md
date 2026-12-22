@@ -81,6 +81,8 @@ paths** in `strokes.json` for crisp in-browser rendering and stroke replay.
   recognizability + per-site RDMs, category divergence, and recognizability-by-age.
 - `strokes.json` — normalized SVG stroke paths for the 2,947 tablet-site drawings.
 - `drawings/` — 400 px high-res PNG per drawing (universal thumbnail).
+- `atlas/` — the same drawings packed into 5 sheets for the "Drawings" marks.
+  Rebuild with `python3 build_atlas.py` after changing `drawings/` or `points.json`.
 - `render_lib.py` — SVG-path parser + high-res stroke renderer (PNG + normalized vector).
 - `dump_stores.py` — decodes the `.docs` CLIP embedding stores to `stores.npz`.
 - `build_data.py` — regenerates `drawings/` + `points.json` + `strokes.json`.
